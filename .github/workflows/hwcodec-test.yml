@@ -3,23 +3,28 @@ name: scrap hwcodec build+test
 on:
   workflow_dispatch:
 
+env:
+  VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
+
 jobs:
   test:
     runs-on: ubuntu-24.04
-    env:
-      VCPKG_COMMIT: "5b1214315f099d6d63b076ba7e7b0a0c07ca6e4d"
     steps:
       - uses: actions/checkout@v4
-      - name: install rust
-        uses: dtolnay/rust-toolchain@1.83.0
-      - name: install vcpkg deps
-        run: |
-          git clone https://github.com/microsoft/vcpkg.git $HOME/vcpkg
-          cd $HOME/vcpkg && git checkout $VCPKG_COMMIT
-          ./bootstrap-vcpkg.sh -disableMetrics
-          ./vcpkg install libyuv ffmpeg
-          echo "VCPKG_ROOT=$HOME/vcpkg" >> $GITHUB_ENV
+        with:
+          submodules: recursive
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
+        with:
+          vcpkgDirectory: /opt/artifacts/vcpkg
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+      - name: Install vcpkg dependencies
+        run: $VCPKG_ROOT/vcpkg install --x-install-root="$VCPKG_ROOT/installed"
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: stable
       - name: build scrap with hwcodec
         run: cargo build --locked -p scrap --features hwcodec
       - name: test scrap with hwcodec
-        run: cargo test --locked -p scrap --features hwcodec -- --nocapture probe_is_retried
+        run: cargo test --locked -p scrap --features hwcodec
